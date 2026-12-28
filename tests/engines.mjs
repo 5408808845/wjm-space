@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+export async function run(env){
+  const {api,keys,shot,wait,until,down,up,tap,config}=env;
+  const {nav,carrier:c,shipView,universe}=api._internals;
+  const drive=c.drive,base=universe.system.star.id;
+  const moving=()=>console.log('[bridge]',JSON.stringify({mode:drive.mode,speed:nav.vel.length(),throttle:c.throttle,rate:drive.omega.toArray(),target:c.target?.id,system:universe.system.star.id,exposure:api._renderer.toneMappingExposure}));
+  down(87);down(68);
+  await wait(3700);await shot('underway');moving();up(68);
+  const rate=Math.abs(drive.omega.y);
+  assert.ok(c.active&&rate>.002&&nav.vel.length()>20);
+  await wait(3800);moving();
+  assert.ok(Math.abs(drive.omega.y)>rate*.45,'residual angular velocity');
+  up(87);tap(71);moving();
+  await until(()=>drive.mode==='spool','spooling',2600);
+  await wait(3650);await shot('spool');
+  await until(()=>drive.mode==='warp','warp');
+  await wait(2500);await shot('warp');moving();
+  await wait(8500);moving();
+  if(drive.mode==='warp')tap(71);
+  await until(()=>drive.mode==='cruise'&&drive.cooldown<=0,'warp exit');
+  await shot('warp-exit');moving();tap(74);
+  await until(()=>drive.mode==='charge','jump charge');
+  await wait(3600);await shot('charge');moving();
+  const destination=c.target.id;
+  assert.notEqual(destination,base);
+  await until(()=>api.state==='warp','transit',16000);await wait(3200);await shot('tunnel');
+  await until(()=>api.state==='space'&&universe.system.star.id===destination,'arrival in new system',100000);
+  await wait(2000);await shot('stars');moving();
+  assert.ok(c.active&&!shipView.isCockpit()&&drive.mode==='cruise');
+  tap(66);await wait(1600);await shot('distant-return');
+  assert.ok(c.inRange&&!c.active);
+  console.log('ENGINES PASS',base,destination,universe.system.name);
+}
