@@ -1,0 +1,82 @@
+import { rendererAdapterLabel } from './renderer-policy.js';
+
+// three asks for the features it knows of. Plants are drawn from voxels with one more
+// (src/webgpu/world/voxel-trees.js), and on a large screen from a buffer over the usual limit.
+const VOXEL_FEATURE = 'atomic-vec2u-min-max';
+async function withVoxelDevice(init) {
+  const { prototype } = globalThis.GPUAdapter ?? {}, ask = prototype?.requestDevice;
+  if (!ask) return init();
+  prototype.requestDevice = function requestDevice(descriptor = {}) {
+    const requiredFeatures = [...descriptor.requiredFeatures ?? []], requiredLimits = { ...descriptor.requiredLimits };
+    if (this.features.has(VOXEL_FEATURE)) requiredFeatures.push(VOXEL_FEATURE);
+    for (const name of ['maxBufferSize', 'maxStorageBufferBindingSize']) requiredLimits[name] ??= Math.min(this.limits[name], 2 ** 28);
+    return ask.call(this, { ...descriptor, requiredFeatures, requiredLimits });
+  };
+  try { return await init(); } finally { prototype.requestDevice = ask; }
+}
+
+function unavailable(code, message, cause) {
+  return Object.assign(new Error(message, { cause }), { code });
+}
+
+// Reversed depth takes the place of a logarithmic depth buffer, so no shader
+// rewrites frag depth. Rejects with a code that graphics-notice.js explains:
+// 'webgpu-missing' when the browser has no WebGPU at all, 'webgpu-failed' when
+// it has, but no graphics card answered.
+export async function createGameRenderer(policy, options = {}) {
+  if (!policy.webgpuAvailable) throw unavailable('webgpu-missing', 'navigator.gpu is not there');
+  let renderer = null;
+  try {
+    const { WebGPURenderer, PMREMGenerator } = await import('three/webgpu');
+    renderer = new WebGPURenderer({
+      canvas: options.canvas,
+      antialias: false,
+      alpha: false,
+      powerPreference: options.powerPreference || 'high-performance',
+      reversedDepthBuffer: true,
+    });
+    await withVoxelDevice(() => renderer.init());
+    // three turns to WebGL by itself when there is no adapter.
+    if (!renderer.backend?.isWebGPUBackend) throw new Error('no WebGPU adapter');
+    const { adapter, device } = renderer.backend;
+    // Drawn by the processor the game stands still; tests may ask for it by name.
+    if ((adapter?.info?.isFallbackAdapter || adapter?.isFallbackAdapter) && policy.requested !== 'webgpu') {
+      throw new Error('only a software adapter');
+    }
+    const { leaseShaders } = await import('./webgpu/shader-lease.js');
+    leaseShaders(device);
+    // WebGPU-only modules register their ports (src/webgpu/registry.js).
+    await import('./webgpu/world/index.js');
+    // Node-based PMREM for this renderer (shared-pmrem.js).
+    renderer.PMREMGeneratorClass = PMREMGenerator;
+    // The few WebGLRenderer.capabilities queries gameplay code makes.
+    renderer.capabilities ??= {
+      isWebGL2: false,
+      precision: 'highp',
+      logarithmicDepthBuffer: false,
+      reversedDepthBuffer: true,
+      maxSamples: 4,
+      maxTextureSize: device.limits.maxTextureDimension2D,
+      getMaxAnisotropy: () => renderer.getMaxAnisotropy(),
+    };
+    return {
+      renderer,
+      backend: 'webgpu',
+      adapterInfo: adapter?.info || device.adapterInfo || null,
+      gpuName: rendererAdapterLabel(renderer, adapter?.info || device.adapterInfo),
+      reason: policy.reason,
+    };
+  } catch (error) {
+    try { renderer?.dispose(); } catch { /* already torn down */ }
+    throw unavailable('webgpu-failed', error?.message || String(error), error);
+  }
+}
+
+/** Calls `onLost` when the device is taken away, but not when the page lets go of it. */
+export function installDeviceRecovery(renderer, onLost) {
+  const report = renderer.onDeviceLost;
+  renderer.onDeviceLost = function deviceLost(info) {
+    report.call(this, info);
+    if (info?.reason !== 'destroyed') onLost(info?.message || info?.reason || 'unknown');
+  };
+}

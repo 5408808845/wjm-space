@@ -1,0 +1,1 @@
+{"name":"wjm-space-runtime","private":true,"version":"0.2.0","type":"module","dependencies":{"@napi-rs/canvas":"^1.2.1","fake-indexeddb":"^6.2.9","fflate":"^0.8.4","happy-dom":"^21.0.4","node-addon-api":"^8.9.2","node-api-headers":"^1.9.0","node-web-audio-api":"^2.3.0","webgpu":"^0.6.2"},"devDependencies":{"postject":"^1.0.0-alpha.6","resedit":"^3.1.1"}}
