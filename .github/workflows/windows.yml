@@ -1,0 +1,31 @@
+name: Windows x64
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: windows-2022
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.16.0'
+          cache: npm
+          cache-dependency-path: runtime/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Compile D3D12 module, build Windows host and test navigation
+        shell: pwsh
+        run: ./tools/build.ps1
+      - name: Check native build outputs
+        shell: pwsh
+        run: |
+          Get-Item wjm-space.exe, runtime/wjm.node, runtime/dxcompiler.dll, data/dx12/*.cso -ErrorAction Stop
