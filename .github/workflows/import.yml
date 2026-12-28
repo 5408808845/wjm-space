@@ -1,0 +1,30 @@
+name: Import verified wjm-space history
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/import.yml']
+permissions: {}
+jobs:
+  import:
+    if: github.repository == 'wjmdd/wjm-space' && github.actor == 'wjmdd' && github.event.before == '305f57ee080808e608bc7420b237a03f2198c171'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify source and merge original Git history
+        run: |
+          set -eu
+          echo '3ba2e0a9f2e4c00eb148bf19ea3b1c999da4557a0c736321affea6ac76d0279e  wjm-space-source.bundle' | sha256sum --check
+          git bundle verify wjm-space-source.bundle
+          git fetch ./wjm-space-source.bundle main
+          test "$(git rev-parse FETCH_HEAD)" = 16c96c63daf0571d4c9a2b6c7ad910b84895c1f3
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git merge --allow-unrelated-histories --no-commit FETCH_HEAD
+          git rm wjm-space-source.bundle
+          git commit -m "Publish wjm-space source tree and asset provenance"
+          git push origin HEAD:main
