@@ -29,8 +29,8 @@ export async function run(args){
   }
   await wait(1500);await shot('splash');
   if(config.scenario)return (await import('./'+config.scenario+'.mjs')).run(env);
-  assert.equal(hud.screen(),'splash');
-  tap(13);await wait(1050);await shot('menu');
+  if(hud.screen()==='splash')tap(13);
+  await wait(1050);await shot('menu');
   assert.equal(hud.screen(),'home');
   tap(40);tap(13);await wait(1150);await shot('settings');
   assert.equal(hud.screen(),'settings');

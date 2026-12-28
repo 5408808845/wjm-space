@@ -155,11 +155,14 @@ export class HullSun {
 
   init(device){
     const B=GPUBufferUsage,D=GPUTextureUsage;
-    const vertices=new Float32Array(3*this.geometry.reduce((n,g)=>n+g.index.count,0));
+    // The middle tier retains the hull, galleries and shell. Small deck
+    // fixtures still receive shadows and have local baked occlusion.
+    const elements=g=>g.userData.levels?.[1]??g.index.count;
+    const vertices=new Float32Array(3*this.geometry.reduce((n,g)=>n+elements(g),0));
     let at=0;
     for(const g of this.geometry){
       const p=g.attributes.position.array;
-      for(const i of g.index.array){
+      for(const i of g.index.array.subarray(0,elements(g))){
         vertices[at++]=p[3*i];vertices[at++]=p[3*i+1];vertices[at++]=p[3*i+2];
       }
     }

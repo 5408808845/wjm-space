@@ -6,6 +6,8 @@ import {join} from 'node:path';
 import {spawn} from 'node:child_process';
 import {mkdirSync,existsSync} from 'node:fs';
 import {open} from 'node:fs/promises';
+import {gunzip} from 'node:zlib';
+import {promisify} from 'node:util';
 
 async function localModel(name){
   const file=await open(new URL('../engine/wjm/'+name,import.meta.url),'r');
@@ -38,9 +40,17 @@ export async function run(profile){
   const init=native.desktop(0,size(options.width)||(verify?1280:0),size(options.height)||(verify?720:0),hidden,verify&&!hidden);
   stages(4,'正在准备本地资源');
   const models=new Map();
-  const localHull=['titanium.wjm','titanium.maps','titanium.ao']
+  const localHull=verify&&options.public?[]:['titanium.wjm','titanium.maps','titanium.ao']
     .filter(name=>existsSync(new URL('../engine/wjm/'+name,import.meta.url)));
-  if(localHull.length && localHull.length!==3)throw Error('Incomplete local flagship export. Expected .wjm, .maps and .ao together.');
+  if(localHull.length && localHull.length!==3){
+    console.warn('Incomplete optional Hel-Titanium export, using TH-07 only.');
+    localHull.length=0;
+  }
+  const flagship=localModel('tianheng.wjm')
+    .then(data=>promisify(gunzip)(new Uint8Array(data),{maxOutputLength:96*1024*1024}))
+    .then(data=>data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength));
+  flagship.catch(()=>{});
+  models.set('tianheng.wjm',flagship);
   for(const name of localHull){
     const task=localModel(name);task.catch(()=>{});models.set(name,task);
   }
@@ -94,7 +104,7 @@ export async function run(profile){
     saved.setItem('wjm.clouds',enabled?'1':'0');
   };
   win.wjm.restart=()=>exit(true);
-  win.wjm.usePrototype=!localHull.length;
+  win.wjm.hasTitanium=localHull.length===3;
   win.wjm.takeAsset=name=>{const task=models.get(name);models.delete(name);return task};
   win.wjm.mile=stage=>console.log('[boot milestone '+secs()+']',stage);
   win.wjm.profile=profile;

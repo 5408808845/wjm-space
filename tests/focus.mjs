@@ -5,8 +5,9 @@ export async function run(env){
   const {api,win,doc,keys,config,shot,down,up,wait,until,tap,hud}=env;
   const {carrier:c,nav,shipView,universe}=api._internals;
   const T=api._THREE;
-  if(hud.screen()==='splash'){
-    tap(13);await wait(700);tap(13);
+  if(hud.screen()==='splash'){tap(13);await wait(700)}
+  if(hud.screen()==='home'){
+    tap(13);
     await until(()=>hud.screen()==='arrival','arrival');
     down(32);await until(()=>api.state==='hangar'&&!hud.live.arrival,'hangar');up(32);await wait(840);
   }

@@ -14,7 +14,7 @@ const manual=[
   ['机库与船舱','W A S D   移动      Shift   奔跑      F   开舱 / 入座 / 离座      空格   跳跃'],
   ['小船飞行','WASD   平移与推进     滚轮   油门     鼠标   转向     Q / E   滚转     V   视角'],
   ['航行','Shift   加力      X   制动      G   巡航      M   星图      L   降落'],
-  ['接近尘世级','T   引导靠近      B   近距离登舰 / 返回小船'],
+  ['接近旗舰','T   引导靠近      B   登舰 / 返回小船      F9   切换引导目标（双舰时）'],
   ['旗舰操纵','W / S   加减速      A / D   转向      Q / E   滚转      鼠标右键   环视      滚轮   缩放'],
   ['旗舰引擎','G   曲速蓄能 / 退出      M   选择星系      J   跳跃充能 / 取消      X   制动'],
   ['地表','Y   呼叫全地形车      F   确认投送 / 上下车      T   召回飞船      G   武器'],
@@ -353,7 +353,7 @@ export class Hud extends Ink {
     if(info.photoMode?.active){this.photography?.paint();return}
     if(this.doc.body.classList.contains('hud-cloaked')||this.doc.body.classList.contains('hide-hud'))return;
     const body=info.nearest?.name||this.val('sys-name');
-    const title=d?d.port.site.name+'   /   '+d.bay.id:active?'尘世级   /   超级航母':pilot||state==='shipwalk'?'HALCYON  VII':body;
+    const title=d?d.port.site.name+'   /   '+d.bay.id:active?carrier.hull.name+'   /   超级航母':pilot||state==='shipwalk'?'HALCYON  VII':body;
     const line2=d?(states[state]||'')+'   ·   '+(d.port.planet?.name||''):pilot?(body+'   /   '+(states[state]||state)):(states[state]||state);
     // Fade across both axes to avoid a hard horizon on snow and clouds.
     this.c.save();

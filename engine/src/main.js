@@ -2866,7 +2866,7 @@ ui.setGraphicsSettings(graphicsSettings, QUALITY_PROFILE, {
   lowPowerGpu: LOW_POWER_GPU,
   recommendedQuality: RECOMMENDED_QUALITY,
 });
-const carrier = window.wjm?.native ? new Flagship({
+const makeCarrier = id => new Flagship({
   nav, scene, ship, shipView, camera, spaceCtl, audio, ui,
   universe: () => universe, state: () => state,
   allowed: () => state === 'space' && !paused && !departure && !arrival && !pendingRoute && !starMap?.isOpen
@@ -2874,8 +2874,18 @@ const carrier = window.wjm?.native ? new Flagship({
   jump: (star,body) => warpTo(star,body),
   releaseCourse: () => { voyageNav.clear(); focusPlanet = null; },
   invalidate: () => nodePipeline.invalidateTemporalHistory('flagship-transfer'),
-}) : null;
-carrier?.load().then(()=>window.wjm?.mile?.('flagship ready'));
+},id);
+const carriers=window.wjm?.native?[makeCarrier('tianheng')]:[];
+if(window.wjm?.hasTitanium)carriers.push(makeCarrier('titanium'));
+let carrier=carriers[0]??null;
+for(const c of carriers){
+  c.members=carriers;
+  c.select=next=>{carrier=next};
+}
+if(carrier)Promise.all(carriers.map(c=>c.load())).then(()=>{
+  if(!carrier.hull)carrier=carriers.find(c=>c.hull)??carrier;
+  window.wjm?.mile?.('flagship ready');
+});
 starMap = new StarMap({
   getUniverse: () => universe,
   getNav: () => nav,
@@ -8690,7 +8700,7 @@ function renderWorldFrame() {
       if (photoActive) photoMode.applyGrade(gradePass_.uniforms);
     }
     rigidWorldObjects.set(ship.group, ship.foregroundOnly ? foregroundPass : nodePipeline.renderPass);
-    if(carrier?.hull)rigidWorldObjects.set(carrier.hull.group,nodePipeline.renderPass);
+    for(const c of carriers)if(c.hull)rigidWorldObjects.set(c.hull.group,nodePipeline.renderPass);
     try {
       if (nearest?.isGasGiant && state === 'space' && !photoActive && !arrival && !riftRoute) {
         giantOcclusion.begin(universe, nearest);
@@ -8827,7 +8837,7 @@ function updateFrame(rafTs) {
     cruiseFrame = referenceBody;
     _v.copy(referenceBody.posUniv).sub(referenceBodyPos);
     nav.pos.add(_v);
-    carrier?.transport(referenceBody, _v, null);
+    for(const c of carriers)c.transport(referenceBody, _v, null);
     if (riftRoute && !riftRoute.arrived) {
       riftEntranceUniv.add(_v);
       prevNavPos.add(_v);
@@ -8841,7 +8851,7 @@ function updateFrame(rafTs) {
         < Math.max(referenceBody.atmoHeight * 1.5, referenceBody.R * 1.05);
       if (lowOrbit || encounter) {
         const dq = _q.copy(referenceBody.frameOrientation).multiply(referenceBodyFramePrev.invert());
-        if (carrier?.same) carrier.transport(referenceBody, _v.setScalar(0), dq);
+        for(const c of carriers)if(c.same)c.transport(referenceBody, _v.setScalar(0), dq);
         nav.pos.sub(referenceBody.posUniv).applyQuaternion(dq).add(referenceBody.posUniv);
         nav.quat.premultiply(dq);
         // nav.vel is body-relative while this assist is active. Rotate it with
@@ -8906,8 +8916,10 @@ function updateFrame(rafTs) {
   // controls / state integration — skipped while paused so player input and
   // any dt-driven drift stay disconnected from the frozen simulation.
   let boardedViaRamp = false;
-  if (carrier && !carrier.loading && universe.system?.homePort && nodePipeline.world) carrier.load();
-  carrier?.tick(paused || arrival ? 0 : dt, nearest);
+  for(const c of carriers)c.tick(paused || arrival ? 0 : dt, nearest);
+  if(carrier&&!carrier.controlling&&!carrier.present){
+    carrier=carriers.find(c=>c.present)??carrier;
+  }
   if (!shot && !paused && !arrival && state === 'space' && carrier?.controlling) {
     carrier.fly(dt);
   } else if (!shot && !paused && !arrival && state === 'space') {
@@ -9123,7 +9135,7 @@ function updateFrame(rafTs) {
       starThermalZoneActive = false;
     }
     // Whatever ground or structure pushed back stays with the voyage.
-    if (!spaceCtl.voyage) carrier?.guardSmall();
+    if (!spaceCtl.voyage&&!carrier?.controlling)for(const c of carriers)c.guardSmall();
     if (spaceCtl.voyage?.flying) spaceCtl.voyage.absorb(_v.copy(nav.pos).sub(voyageStep), dt);
   } else if (!paused && !arrival && state==='hangar') {
     if (departure.walk(dt,keys)) {
@@ -9960,9 +9972,9 @@ function updateFrame(rafTs) {
     camera.position.add(_v.set(0, 0, transitChannels.kick * kickScale).applyQuaternion(camera.quaternion));
   }
   if (Math.abs(transitChannels.nod) > 1e-5 && state === 'space') camera.rotateX(transitChannels.nod);
-  carrier?.place(paused ? 0 : dt,photoMode.active || tracking);
-  if (carrier?.hull?.group.visible) {
-    carrier.hull.shade.update(renderer.backend.device, carrier.rot, lightingFrame, sceneRadiance, nearest, carrier.pos);
+  for(const c of carriers){
+    c.place(paused ? 0 : dt,photoMode.active || tracking);
+    if(c.hull?.group.visible)c.hull.shade.update(renderer.backend.device, c.rot, lightingFrame, sceneRadiance, nearest, c.pos);
   }
   applyTransitVisuals(dt);
   if (scenicVisit?.shipPos) {

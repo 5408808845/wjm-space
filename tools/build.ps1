@@ -57,5 +57,7 @@ if ($LASTEXITCODE) { throw 'Native renderer build failed' }
 if ($LASTEXITCODE) { throw 'Windows host build failed' }
 & runtime/node.exe tests/navigation.mjs
 if ($LASTEXITCODE) { throw 'Navigation regression failed' }
+& runtime/node.exe tests/tianheng-asset.mjs
+if ($LASTEXITCODE) { throw 'TH-07 model verification failed' }
 if ($Upstream) { & "$PSScriptRoot\attach-assets.ps1" -Upstream $Upstream }
 Write-Output 'Built wjm-space.exe and runtime/wjm.node. Play requires the local scene files described in docs/ASSETS.md.'

@@ -3,11 +3,18 @@ export async function run({api,win,config,tap,wait,until,hud,shot}){
   const save=JSON.parse(win.localStorage.getItem('deepspace.save.v1')||'null');
   assert.ok(save?.flagship?.version);
   const data=save.flagship;
-  const {carrier:c,nav}=api._internals;
+  const {nav}=api._internals;
   console.log('[restore]',data.active,data.systemId,data.primary,data.target,data.view);
   tap(13);await wait(1080);assert.equal(hud.screen(),'home');
   await shot('continue');
-  tap(13);await until(()=>hud.screen()==='play'&&!c.anchored&&api.state==='space','restored');
+  tap(13);await until(()=>hud.screen()==='play'&&!api._internals.carrier.anchored&&api.state==='space','restored');
+  const {carrier:c}=api._internals;
+  if(data.hull)assert.equal(c.id,data.hull);
+  if(data.parked){
+    const other=c.members.find(m=>m.id===data.parked.hull);
+    assert.ok(other&&!other.anchored&&!other.active);
+    assert.equal(other.systemId,data.parked.systemId);
+  }
   await wait(1050);
   assert.equal(data.systemId,c.systemId);
   assert.equal(data.active,c.active);

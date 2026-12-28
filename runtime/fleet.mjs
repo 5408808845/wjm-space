@@ -39,20 +39,30 @@ export class HangarDesk{
     return {holder,size,name,type,reg};
   }
   addCarrier(){
-    const c=this.h.live.carrier?.hull;
-    if(this.models.length>1||!c)return;
+    for(const ship of this.h.live.carrier?.members??[]){
+      if(ship.hull&&!this.models.some(m=>m.reg===ship.hull.reg))this.addFlagship(ship.hull);
+    }
+  }
+  addFlagship(c){
     const T=this.T,cap=new T.Group();
     for(const part of c.group.children){
       if(!part.isMesh)continue;
       const m=part.material;
       const copy=new T.MeshStandardMaterial({
         map:m.map,roughnessMap:m.roughnessMap,metalnessMap:m.metalnessMap,normalMap:m.normalMap,
-        roughness:1.08,metalness:.74,emissiveMap:m.map,emissive:0x3c485d
+        color:m.color,roughness:m.roughness,metalness:m.metalness,
+        emissiveMap:m.map,emissive:m.emissiveIntensity&&m.emissive.getHex()?m.emissive:0x222833,
+        emissiveIntensity:m.emissive.getHex()?m.emissiveIntensity:.32
       });
-      cap.add(new T.Mesh(part.geometry,copy));
+      // Separate draw range for the viewer, same immutable GPU buffers.
+      const geometry=new T.BufferGeometry();
+      geometry.setIndex(part.geometry.index);
+      for(const [attr,data] of Object.entries(part.geometry.attributes))geometry.setAttribute(attr,data);
+      geometry.boundingSphere=part.geometry.boundingSphere;
+      cap.add(new T.Mesh(geometry,copy));
     }
     const dims=c.model;cap.visible=true;
-    this.models.push(this.add(cap,new T.Vector3(dims.beam,dims.height,dims.length),'尘世级','超级航母','HEL-TITANIUM'));
+    this.models.push(this.add(cap,new T.Vector3(dims.beam,dims.height,dims.length),c.name,'超级航母',c.reg));
   }
   select(i){
     this.addCarrier();
@@ -124,7 +134,7 @@ export class HangarDesk{
       if(hot)h.rect(x,y-23,w,46,'rgba(111,219,255,.14)');
       h.stroke(x,y-23,w,46,hot?ice:line);h.text(label,x+w/2,y,17,hot?ice:pale,'center');
     };
-    for(const [i,m] of this.models.entries())button(m.name,51,244+59*i,245,this.index===i,()=>this.select(i));
+    for(const [i,m] of this.models.entries())button(m.name,51,229+55*i,245,this.index===i,()=>this.select(i));
     button('关闭    Esc',W-206,63,162,false,()=>this.owner.close());
     h.text(current.reg,54,401,18,ice,'left',num);
     h.text(current.type,54,441,23,white,'left',ui,600,249);

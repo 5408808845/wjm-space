@@ -34,6 +34,18 @@ export function primaryFor(system,pos){
   return body;
 }
 export function snapshotFlagship(c){
+  // Keep the selected ship at the top level for the existing save and
+  // teleport paths. A parked companion never owns the player's pose.
+  const parked=c.members?.find(other=>other!==c&&!other.anchored);
+  const main=freezeShip(c);
+  if(!main)return parked?freezeShip(parked):undefined;
+  if(parked){
+    const other=freezeShip(parked);
+    if(other){delete other.shuttle;main.parked=other}
+  }
+  return main;
+}
+function freezeShip(c){
   if(c.anchored||!c.systemId||!c.hull)return;
   const {nav,active,drive}=c;
   const system=c.universe().system;
@@ -45,12 +57,22 @@ export function snapshotFlagship(c){
     freezePose(origin,orientation,c.pos,c.rot,c.vel);
   // Also remember the launch position of HALCYON while it is alongside.
   const alongside=!active&&c.systemId===system.star.id&&c.state()==='space'&&nav.pos.distanceTo(c.pos)<200000;
-  return {version:1,active,systemId:c.systemId,primary:active?host?.bodyId:c.hostId,pose,
+  return {version:1,hull:c.id,active,systemId:c.systemId,primary:active?host?.bodyId:c.hostId,pose,
     shuttle:alongside?freezePose(origin,orientation,nav.pos,nav.quat,nav.vel):undefined,
     angular:moving?drive.omega.toArray():undefined,
     target:c.target?.id,destination:c.targetBody,view:c.view,side:c.side};
 }
 export function restoreFlagship(c,data){
+  if(!data)return null;
+  // Pre-TH saves only had a single playable ship, the Hel-Titanium.
+  const ship=c.members?.find(v=>v.id===(data.hull||'titanium')&&v.hull)??c;
+  const other=c.members?.find(v=>v!==ship&&v.id===data.parked?.hull&&v.hull);
+  if(other)restoreShip(other,{...data.parked,active:false,shuttle:null});
+  const restored=restoreShip(ship,data);
+  if(restored)c.select?.(ship);
+  return restored;
+}
+function restoreShip(c,data){
   if(!data||data.version!==1||typeof data.systemId!=='string'||typeof data.active!=='boolean')return null;
   const u=c.universe(),system=u.system,here=system.star.id===data.systemId;
   if(!here&&(data.active||!u.starById(data.systemId)))return null;

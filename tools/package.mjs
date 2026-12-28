@@ -96,5 +96,6 @@ inspect(out);
 assert.equal(sfx,31);
 for(const name of ['wjm-space.exe',...rootDlls,'runtime/wjm.node','docs/ASSETS.md'])assert(used.has(name),name);
 const exportsFound=['wjm','maps','ao'].filter(ext=>used.has('engine/wjm/titanium.'+ext));
+assert(used.has('engine/wjm/tianheng.wjm'),'Missing TH-07');
 assert.ok(!exportsFound.length||exportsFound.length===3,'Incomplete local carrier export');
 console.log('Verified',used.size,'files',Math.round(bytes/1048576),'MiB,',sfx,'sound effects. No junctions. Internal only.');

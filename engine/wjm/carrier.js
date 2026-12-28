@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {berthToWorld,berthQuaternion} from '../src/station/departure.js';
 import {gamePrefs} from '../src/game-prefs.js';
-import {loadTitanium} from './titanium.js';
+import {loadTitanium,loadTianheng} from './titanium.js';
 import {CapitalDrive,ahead,CRUISE,CHARGE,SPOOL,rateLimit} from './drive.js';
 
 const {clamp,lerp,smootherstep}=T.MathUtils;
@@ -20,7 +20,9 @@ const presets=[[-48,19,9420],[0,15,9760],[-77,12,9680]];
 // The small craft and its controls remain owned by Deep Space. Only committing
 // the transfer changes which hull consumes the flight controls.
 export class Flagship {
-  constructor({scene,nav,ship,shipView,spaceCtl,ui,camera,audio,universe,state,allowed,jump,invalidate,releaseCourse}){
+  constructor({scene,nav,ship,shipView,spaceCtl,ui,camera,audio,universe,state,allowed,jump,invalidate,releaseCourse},id='tianheng'){
+    this.id=id;this.members=[this];
+    this.tianheng=id==='tianheng';
     Object.assign(this,{scene,nav,ship,shipView,spaceCtl,ui,camera,audio,universe,state,allowed,jump,invalidate,releaseCourse});
     this.pos=new V();this.rot=new Q();this.vel=new V();this.offset=new V();this.local=new V();
     this.lastBodyPos=new V();this.oldEye=new V();this.guardPoint=new V();this.scratch=new V();
@@ -35,11 +37,11 @@ export class Flagship {
     });
   }
   load(){
-    if(!this.loading)this.loading=loadTitanium().then(hull=>{
+    if(!this.loading)this.loading=(this.tianheng?loadTianheng():loadTitanium()).then(hull=>{
       this.hull=hull;this.scene.add(hull.group);
-      console.log('[尘世级]',hull.model.length+' m',hull.model.ports.length+' exhaust sockets',hull.model.geometry.length+' mesh layers');
+      console.log('['+hull.name+']',hull.model.length+' m',hull.model.ports.length+' exhaust sockets',hull.model.geometry.length+' mesh layers');
       return hull;
-    }).catch(e=>{console.error('Hel-Titanium loading failed',e.stack);this.error=e});
+    }).catch(e=>{console.error(this.id+' loading failed',e.stack);this.error=e});
     return this.loading;
   }
   get inRange(){return this.present&&!this.active&&this.state()==='space'&&this.gap<=BOARD}
@@ -133,7 +135,8 @@ export class Flagship {
   patrol(dt,port){
     this.patrolTime+=dt;
     const phase=this.patrolTime/180;
-    a.set(4500+1350*Math.sin(phase),4150+285*Math.sin(.7*phase),21100+900*Math.sin(phase));
+    if(this.tianheng)a.set(-10600+1050*Math.sin(phase),6100+316*Math.sin(.6*phase),17600+640*Math.sin(phase));
+    else a.set(4500+1350*Math.sin(phase),4150+285*Math.sin(.7*phase),21100+900*Math.sin(phase));
     berthToWorld(port,a,this.pos);
     const yaw=Math.PI+RAD*(66+6*Math.sin(phase*.8));
     berthQuaternion(port,this.rot).multiply(q.setFromEuler(euler.set(.044,yaw,.1,'YXZ')));
@@ -195,6 +198,12 @@ export class Flagship {
   localAt(point,out){return out.subVectors(point,this.pos).applyQuaternion(q.copy(this.rot).invert())}
   hullDistance(point){
     const v=this.localAt(point,this.local);
+    if(this.tianheng){
+      // Rounded rectangular envelope covers the rectangular bow and stepped
+      // shoulders. Keep the thin corners clear all the way to the stern.
+      const x=Math.abs(v.x)-1270,y=Math.abs(v.y)-700,z=Math.abs(v.z)-4800;
+      return Math.hypot(Math.max(0,x),Math.max(0,y),Math.max(0,z))+Math.min(0,Math.max(x,y,z))-235;
+    }
     return Math.hypot(v.x,v.y*1.26,v.z-clamp(v.z,-3950,3950))-1110;
   }
   guardSmall(){
@@ -212,8 +221,19 @@ export class Flagship {
       const gap=this.hullDistance(point);
       if(gap<60){
         const normal=a.copy(this.local);
-        normal.z-=clamp(normal.z,-3950,3950);
-        normal.y*=1.26*1.26;normal.normalize().applyQuaternion(this.rot);
+        if(this.tianheng){
+          const v=this.local;
+          normal.set(v.x-clamp(v.x,-1270,1270),v.y-clamp(v.y,-700,700),v.z-clamp(v.z,-4800,4800));
+          if(!normal.lengthSq()){
+            const dx=1270-Math.abs(v.x),dy=700-Math.abs(v.y),dz=4800-Math.abs(v.z);
+            const axis=dx<dy&&dx<dz?'x':dy<dz?'y':'z';
+            normal[axis]=Math.sign(v[axis])||1;
+          }
+        }else{
+          normal.z-=clamp(normal.z,-3950,3950);
+          normal.y*=1.26*1.26;
+        }
+        normal.normalize().applyQuaternion(this.rot);
         pos.copy(point).addScaledVector(normal,61-gap);
         vel.addScaledVector(normal,-Math.min(0,vel.dot(normal)));
         this.spaceCtl.clearTransientInput();break;
@@ -255,14 +275,17 @@ export class Flagship {
       nav.pos.copy(this.pos);nav.vel.copy(this.vel);nav.quat.copy(this.rot);
       this.ship.group.visible=false;
       this.preset(0,true);drive.reset();this.nearestTarget();this.gap=0;
-      this.message('已接管尘世级   ·   10 000 米超级航母');
+      this.message('已接管'+this.hull.name+'   ·   10 000 米超级航母');
     }
     this.clearKeys();this.cancelCourse();this.releaseCourse();spaceCtl.clearTransientInput();spaceCtl.focus=null;
     shipView.forceChase();this.ui.setCockpitView(false);this.invalidate();
     console.log('[transfer]',this.active?'carrier':'HALCYON VII',this.systemId);
   }
+  approachPoint(out){
+    return this.tianheng?out.set(this.side*2540,245,1240):out.set(this.side*2180,490,2420);
+  }
   rendezvous(){
-    return a.set(this.side*2180,490,2420).applyQuaternion(this.rot).add(this.pos);
+    return this.approachPoint(a).applyQuaternion(this.rot).add(this.pos);
   }
   aimAtHull(out,eye){
     up.set(0,1,0).applyQuaternion(this.rot);
@@ -279,25 +302,51 @@ export class Flagship {
     this.releaseCourse();this.spaceCtl.clearTransientInput();
     this.localAt(this.nav.pos,this.local);this.side=this.local.x>=0?1:-1;
     const d=this.nav.pos.distanceTo(this.rendezvous());
-    this.guidance={start:this.local.clone(),from:this.nav.quat.clone(),time:0,duration:clamp(d/1900,5,50)};
+    // Plot in the moving carrier frame. When leaving the opposite flank
+    // of another capital ship, a direct intercept can graze its hull.
+    const g={start:this.local.clone(),from:this.nav.quat.clone(),time:0,
+      end:this.approachPoint(new V()),bend:this.side*clamp(Math.abs(this.local.z)*.27,1100,4500)};
+    const gap=Math.min(...this.members.filter(c=>c.present).map(c=>c.hullDistance(this.nav.pos)));
+    const steps=Math.ceil((d+32000)/100);
+    const clear=lift=>{
+      g.lift=lift;
+      for(let i=1;i<=steps;++i){
+        const point=this.guidePoint(g,i/steps);
+        if(this.members.some(c=>c.present&&c.hullDistance(point)<clamp(gap-1,60,420)))return false;
+      }
+      return true;
+    };
+    if(![0,1900,-1900,3900,-3900,7800,-7800].some(clear)){
+      this.message('引导航线受阻   ·   请先远离舰体');return;
+    }
+    g.duration=clamp(Math.hypot(d,2*g.lift)/1900,5,50);
+    this.guidance=g;
     this.message('接近引导已启用   ·   再按 T 取消');
+  }
+  guidePoint(g,f){
+    const here=a.copy(g.start).lerp(g.end,f),arc=Math.sin(f*Math.PI);
+    here.x+=arc*g.bend;
+    here.y+=arc*g.lift;
+    return here.applyQuaternion(this.rot).add(this.pos);
   }
   guide(dt){
     const g=this.guidance,nav=this.nav;
     g.time+=dt;
     const f=smootherstep(g.time,0,g.duration);
     const save=this.scratch.copy(nav.pos);
-    const end=b.set(this.side*2180,490,2420);
-    const here=a.copy(g.start).lerp(end,f);
-    here.x+=this.side*Math.sin(f*Math.PI)*Math.min(4500,Math.max(1100,Math.abs(g.start.z)*.27));
-    nav.pos.copy(here).applyQuaternion(this.rot).add(this.pos);
+    const here=this.guidePoint(g,f);
+    if(this.members.some(c=>c.present&&c!==this&&c.hullDistance(here)<60)){
+      this.guidance=null;nav.vel.setScalar(0);
+      this.message('航线受阻，已停止接近');return;
+    }
+    nav.pos.copy(here);
     if(dt>0)nav.vel.subVectors(nav.pos,save).multiplyScalar(1/dt);
     const orient=this.aimAtHull(q,nav.pos);
     nav.quat.copy(g.from).slerp(orient,smootherstep(g.time,0,Math.min(4,g.duration)));
     this.gap=this.hullDistance(nav.pos);
     if(f>=1){
       this.guidance=null;nav.vel.copy(this.vel);
-      this.message('引导完成   ·   按 B 登上尘世级');
+      this.message('引导完成   ·   按 B 登上'+this.hull.name);
     }
   }
   fly(dt){
@@ -328,6 +377,20 @@ export class Flagship {
     if(this.state()==='warp')return this.active&&activeKeys.has(code);
     if(!this.allowed())return false;
     if(!this.active){
+      if(code==='F9'&&this.members.length>1){
+        if(!repeat){
+          const next=this.members.find(c=>c!==this&&c.hull&&c.same);
+          if(next){
+            this.guidance=null;this.select(next);
+            this.message('已选中'+next.hull.name+'   ·   T 引导靠近');
+          }else this.message('当前星系没有其他可用旗舰');
+        }
+        return true;
+      }
+      if(code==='KeyB'&&!this.inRange&&!repeat){
+        const nearby=this.members.find(c=>c.inRange);
+        if(nearby){this.guidance=null;this.select(nearby);nearby.transfer();return true}
+      }
       if(this.guidance&&isFlight.has(code)&&!repeat)this.guidance=null;
       if(this.guidance&&['KeyL','KeyF','KeyG','Space'].includes(code))return true;
       if(code==='KeyT'&&this.same){if(!repeat)this.approach();return true}
@@ -400,6 +463,14 @@ export class Flagship {
     }
     group.position.copy(this.pos).sub(nav.pos);
     group.quaternion.copy(this.rot);group.updateMatrixWorld(true);
+    if(this.tianheng){
+      const distance=camera.position.distanceTo(group.position);
+      const lod=distance<16500?2:distance<49500?1:0;
+      if(lod!==this.level){
+        for(const g of hull.model.geometry)g.setDrawRange(0,g.userData.levels[lod]);
+        this.level=lod;
+      }
+    }
     const line=a.subVectors(camera.position,group.position).normalize();
     const facing=line.dot(b.set(0,0,1).applyQuaternion(this.rot));
     const load=this.active?Math.max(d.throttle,d.field,d.mode==='charge'?d.progress*.7:0):.16;
@@ -410,7 +481,7 @@ export class Flagship {
       hull.lights[i].scale.setScalar(hull.model.ports[i][3]*(11+6*load));
     }
   }
-  draw(h){
+  draw(h,secondary=false){
     if(!this.present||!this.hull)return;
     const {W,H,cx,cy}=h,nav=this.nav;
     if(!this.active){
@@ -424,11 +495,14 @@ export class Flagship {
       if(behind){dx=-dx;dy=-dy;if(Math.abs(dx)+Math.abs(dy)<1)dy=cy}
       const edge=Math.max(Math.abs(dx)/(cx-63),Math.abs(dy)/(cy-120),behind?.0001:1);
       const x=cx+dx/edge,y=clamp(cy+dy/edge,146,H-145);
-      if(!this.inRange&&Number.isFinite(x+y))h.label(x,y,'尘世级',km(Math.max(0,this.gap))+'  ·  '+(this.approaching?'引导中':'[T] 靠近'),'#9ef5e3');
-      if(this.inRange&&!this.guidance)h.notice('[B]   登舰并驾驶尘世级',H-68,'#aaefec');
+      if(!secondary){
+        for(const c of this.members)if(c!==this)c.draw(h,true);
+      }
+      if(!this.inRange&&Number.isFinite(x+y))h.label(x,y,this.hull.name,km(Math.max(0,this.gap))+'  ·  '+(secondary?'[F9] 选中':this.approaching?'引导中':'[T] 靠近'),secondary?'#98afc8':'#9ef5e3');
+      if(this.inRange&&!this.guidance)h.notice('[B]   登舰并驾驶'+this.hull.name,H-68,'#aaefec');
       if(this.guidance){
         h.progress(cx-173,H-100,346,this.guidance.time/this.guidance.duration,'#9bf0dc');
-        h.notice('正在接近尘世级   ·   [T] 取消引导',H-60);
+        h.notice('正在接近'+this.hull.name+'   ·   [T] 取消引导',H-60);
       }
       return;
     }

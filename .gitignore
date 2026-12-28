@@ -25,6 +25,7 @@
 !/engine/wjm/
 /engine/wjm/*
 !/engine/wjm/*.js
+!/engine/wjm/tianheng.wjm
 !/runtime/
 /runtime/*
 !/runtime/*.mjs
@@ -58,6 +59,8 @@
 !/tools/attach-assets.ps1
 !/tools/export-carrier.py
 !/tools/hull-occlusion.py
+!/tools/tianheng.py
+!/tools/shipyard.py
 !/tools/package.mjs
 node_modules/
 *.log

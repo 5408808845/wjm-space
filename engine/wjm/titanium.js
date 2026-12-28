@@ -88,7 +88,7 @@ function surface(bytes,index,shade,size=side){
   return material;
 }
 
-// Only light is added, at centres measured from the actual 13 exit loops.
+// Only light is added, at the exhaust sockets of the loaded hull.
 // A narrow hot core and a wider halo both attenuate towards the bow.
 function plume(ports){
   const size=96,bytes=new Uint8Array(4*size*size);
@@ -116,28 +116,29 @@ async function bytes(name){
   return r.arrayBuffer();
 }
 export async function loadTitanium(){
-  if(globalThis.wjm?.usePrototype){
-    const {prototypeHull}=await import('./prototype.js');
-    const {model,packed}=prototypeHull();
-    console.info('[wjm] Procedural test hull in use');
-    return assemble(model,packed,true);
-  }
   const [bin,maps,visibility]=await Promise.all([bytes('titanium.wjm'),bytes('titanium.maps'),bytes('titanium.ao')]);
   if(maps.byteLength!==6*chain)throw Error('Truncated carrier material archive');
   const model=decodeHull(bin);
   applyVisibility(model,visibility);
-  return assemble(model,new Uint8Array(maps),false);
+  const packed=new Uint8Array(maps);
+  return assemble(model,'尘世级','HEL-TITANIUM',(i,shade)=>surface(packed,i,shade));
 }
-async function assemble(model,packed,prototype){
+export async function loadTianheng(){
+  const {decodeTianheng,finish}=await import('./tianheng.js');
+  const model=decodeTianheng(await bytes('tianheng.wjm'));
+  const paint=finish(model,texture);
+  return assemble(model,'天衡级','TH-07',paint);
+}
+async function assemble(model,name,reg,paint){
   const group=new T.Group();
   const shade=new HullSun(model.geometry);
-  group.name=prototype?'尘世级  /  建造样舰  /  10 000 m':'尘世级  /  Hel-Titanium  /  10 000 m';
+  group.name=name+'  /  '+reg+'  /  10 000 m';
   for(let i=0;i<model.geometry.length;i++){
-    const m=new T.Mesh(model.geometry[i],surface(packed,i,shade,prototype?1:side));
+    const m=new T.Mesh(model.geometry[i],paint(i,shade));
     m.name=m.material.name;group.add(m);
-    await new Promise(done=>setTimeout(done,1));
+    if(i%5===0)await new Promise(done=>setTimeout(done,1));
   }
   const {lights,material}=plume(model.ports);
   group.add(...lights);group.visible=false;
-  return {group,model,lights,material,shade};
+  return {name,reg,group,model,lights,material,shade};
 }
