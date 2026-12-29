@@ -1,5 +1,7 @@
 # 代码和数字资产来源
 
+**[MIT 许可范围](../LICENSE)** 包括本仓库发布的 wjm-space 原创代码及全部原创美术。天衡级 TH-07 的[游戏模型](../engine/wjm/tianheng.wjm)、建模脚本与其生成的原创网格、贴图、材质均可修改、商用和再分发，请随副本或实质性部分保留版权和许可声明。下表中属于上游、外部作者或供应商的内容仍按其各自条款使用。
+
 **[Deep Space / Eray114514](https://github.com/Eray114514/Deep-Space)** 及其贡献者提供原有游戏和 WebGPU 渲染代码。基线提交为 [c82f8b1](https://github.com/Eray114514/Deep-Space/tree/c82f8b1737ed01c160a1f4d3a891af646fc91ed6)。本项目沿用并修改了 `engine/src`、`engine/index.html` 和 `engine/style.css`。请保留[原许可证](../engine/LICENSE)和[第三方声明](../engine/THIRD_PARTY_NOTICES.md)。原作者未参与本分支的发布审批。
 
 | 内容 | 来源与使用范围 |
