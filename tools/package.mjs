@@ -18,7 +18,7 @@ const roots=['wjm-space.exe',...rootDlls,'runtime/wjm.node','runtime/dxcompiler.
   ...modules.map(m=>'runtime/node_modules/'+m),
   ...readdirSync(join(base,'runtime')).filter(n=>n.endsWith('.mjs')&&!['check.mjs','pack.mjs'].includes(n)).map(n=>'runtime/'+n),
   ...readdirSync(join(base,'tests')).filter(n=>n.endsWith('.mjs')&&n!=='direct-present.mjs').map(n=>'tests/'+n),
-  'docs/ASSETS.md','README.md'];
+  'docs/ASSETS.md','README.md','LICENSE'];
 // Older local test bundles may also have the private inventory and review.
 for(const file of ['docs/Blender与Steam发行评估.md','docs/audit']){
   if(existsSync(join(out,file))&&existsSync(join(base,file)))roots.push(file);
