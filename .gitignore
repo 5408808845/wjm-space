@@ -4,6 +4,7 @@
 !/.gitignore
 !/.gitattributes
 !/README.md
+!/LICENSE
 !/licenses/
 /licenses/*
 !/licenses/Dawn-Tint.txt
