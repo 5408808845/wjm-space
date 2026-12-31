@@ -1,5 +1,11 @@
 # wjm-space · Windows x64 / Direct3D 12
 
+**[下载 Windows x64 免编译版 · v0.2.0（486.3 MiB）](https://github.com/wjmdd/wjm-space/releases/download/v0.2.0/wjm-space-v0.2.0-windows-x64.zip)**　[版本说明](https://github.com/wjmdd/wjm-space/releases/tag/v0.2.0) · [SHA-256 校验文件](https://github.com/wjmdd/wjm-space/releases/download/v0.2.0/wjm-space-v0.2.0-windows-x64.zip.sha256)
+
+在 Windows 10/11 x64 上，右键 ZIP 选择「全部解压」，进入 `wjm-space` 文件夹，双击 **`wjm-space.exe`**。保留同目录的文件和子文件夹。首次启动会建立着色器缓存，可能需要几分钟。
+
+需要支持 Direct3D 12 的显卡和相应驱动。包内已包含公开场景和运行库，玩家无需安装编译工具。GitHub 的 `Code → Download ZIP` 和 `Source code` 提供开发用源码。
+
 本项目基于 **[Deep Space](https://github.com/Eray114514/Deep-Space)** 开发，原作者为 **Eray114514 和贡献者**。WebGPU 场景、WGSL 着色器、模拟和交互代码来自[上游源码](https://github.com/Eray114514/Deep-Space/tree/c82f8b1737ed01c160a1f4d3a891af646fc91ed6/src)，本分支为 Windows 和 D3D12 做了修改。详见[原项目许可](engine/LICENSE)、[第三方声明](engine/THIRD_PARTY_NOTICES.md)和[数字资产清单](docs/ASSETS.md)。本项目独立维护。
 
 ## 许可与再分发
