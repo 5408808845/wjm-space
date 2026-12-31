@@ -6,7 +6,7 @@
 
 需要支持 Direct3D 12 的显卡和相应驱动。包内已包含公开场景和运行库，玩家无需安装编译工具。GitHub 的 `Code → Download ZIP` 和 `Source code` 提供开发用源码。
 
-本项目基于 **[Deep Space](https://github.com/Eray114514/Deep-Space)** 开发，原作者为 **Eray114514 和贡献者**。WebGPU 场景、WGSL 着色器、模拟和交互代码来自[上游源码](https://github.com/Eray114514/Deep-Space/tree/c82f8b1737ed01c160a1f4d3a891af646fc91ed6/src)，本分支为 Windows 和 D3D12 做了修改。详见[原项目许可](engine/LICENSE)、[第三方声明](engine/THIRD_PARTY_NOTICES.md)和[数字资产清单](docs/ASSETS.md)。本项目独立维护。
+本项目基于 **[Deep Space](https://github.com/Eray114514/Deep-Space)** 重构，原作者为 **Eray114514 和贡献者**。部分WebGPU 场景、WGSL 着色器、模拟和交互代码来自[上游源码](https://github.com/Eray114514/Deep-Space/tree/c82f8b1737ed01c160a1f4d3a891af646fc91ed6/src)，本项目为 Windows 和 D3D12 做了重构。详见[原项目许可](engine/LICENSE)、[第三方声明](engine/THIRD_PARTY_NOTICES.md)和[数字资产清单](docs/ASSETS.md)。本项目独立维护。
 
 ## 许可与再分发
 
